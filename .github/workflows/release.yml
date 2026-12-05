@@ -76,6 +76,10 @@ jobs:
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             version="$INPUT_VERSION"
             tag="v${version#v}"
+            if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then
+              echo 'The requested version must match the selected tag.' >&2
+              exit 1
+            fi
             channel='${{ inputs.snap_channel }}'
             publish_snap='${{ inputs.publish_snap }}'
           else
@@ -291,7 +295,7 @@ jobs:
 
   publish-vdm-deb:
     needs: [prepare, github-release]
-    if: ${{ github.repository == 'getbible/desktop' && github.event_name == 'push' && github.ref_type == 'tag' }}
+    if: ${{ github.repository == 'getbible/desktop' && github.ref_type == 'tag' && github.ref_name == needs.prepare.outputs.tag }}
     runs-on: ubuntu-24.04
     environment: vdm-packages
     permissions:

@@ -1,0 +1,38 @@
+name: Tag a release from main
+
+on: create
+
+permissions: {}
+
+jobs:
+  tag:
+    if: ${{ github.event.ref_type == 'branch' && startsWith(github.event.ref, 'release/v') && github.repository == 'getbible/desktop' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Tag the merged commit and start its release workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_REF: ${{ github.event.ref }}
+        run: |
+          set -euo pipefail
+          tag="${REQUEST_REF#release/}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          [[ "$GITHUB_SHA" == "$main_sha" ]] || { echo 'Create the release branch at the current main commit.' >&2; exit 1; }
+          # A retry may find the lightweight tag this run already created.
+          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent; then
+            existing="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)"
+            [[ "$existing" == "$GITHUB_SHA" ]] || { echo 'Release tag points elsewhere.' >&2; exit 1; }
+          fi
+          case "$tag" in
+            *-rc*) channel=candidate ;;
+            *-beta*) channel=beta ;;
+            *-*) channel=edge ;;
+            *) channel=stable ;;
+          esac
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag" \
+            -f version="${tag#v}" -f snap_channel="$channel" -f publish_snap=true
