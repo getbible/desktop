@@ -12,7 +12,7 @@ No feature branch or pull request is required. The checked-in default profile bu
 
 Every push to `main` runs validation and produces workflow artifacts for:
 
-- Ubuntu 24.04 amd64 `.deb`;
+- Ubuntu 24.04 and 26.04 amd64 `.deb` packages;
 - Linux portable `.tar.gz`;
 - Linux `.snap`;
 - Windows `.msix`;
@@ -40,18 +40,12 @@ The release workflow performs these steps:
 4. Downloads all successful packages into one release job.
 5. Generates `SHA256SUMS`.
 6. Creates the GitHub Release and uploads every package.
-7. Attempts Snap Store publication only after the GitHub Release exists.
+7. Publishes each Ubuntu DEB to its VDM suite and verifies it through signed APT.
 
-The Store job runs when publication is requested and `SNAPCRAFT_STORE_CREDENTIALS` is configured. An invalid credential fails the Store upload. The Snap remains available on the GitHub release.
-
-Tag channel mapping:
-
-- `1.0.0-alpha.1` and `1.0.0-dev.1` → `edge`
-- `1.0.0-beta.1` → `beta`
-- `1.0.0-rc.1` → `candidate`
-- `1.0.0` → `stable`
-
-The workflow can also be started manually with an explicit version, Snap channel, and publication toggle.
+GitHub attaches the Snap on every release. To publish it to the Snap Store,
+start the release workflow manually on the version tag, enter the matching
+version, select the Store channel, and enable `publish_snap`. The Store job
+uses `SNAPCRAFT_STORE_CREDENTIALS` after the GitHub Release succeeds.
 
 ## Repository secrets
 
@@ -93,7 +87,7 @@ base64 < branding/example.png | tr -d '\n'
 
 ### Snap Store
 
-`SNAPCRAFT_STORE_CREDENTIALS` enables automatic publication. Generate a restricted credential locally after logging in to Snapcraft:
+`SNAPCRAFT_STORE_CREDENTIALS` authenticates an explicitly requested Store upload. Generate a restricted credential locally after logging in to Snapcraft:
 
 ```bash
 snapcraft login
@@ -178,9 +172,16 @@ The fallback GetBible configuration is used whenever no repository overrides are
 ## VDM Packages
 
 The VDM job runs after the GitHub Release succeeds on a matching version tag.
-It publishes the same tested Ubuntu 24.04 amd64 DEB. Plain versions use
-`noble/main`. Prereleases use `noble-preview/main` and Debian's `~` version
-separator so a preview sorts before its final release.
+Each amd64 package is built and tested on its target Ubuntu release.
+
+| Ubuntu | GitHub asset for v1.0.2 | Stable APT suite | Preview APT suite |
+|---|---|---|---|
+| 24.04 LTS | `getbible-life_1.0.2_noble_amd64.deb` | `noble` | `noble-preview` |
+| 26.04 LTS | `getbible-life_1.0.2_resolute_amd64.deb` | `resolute` | `resolute-preview` |
+
+The APT component is `main`. Each suite serves its own package under the
+canonical pool filename, such as `getbible-life_1.0.2_amd64.deb`. Prereleases
+use Debian's `~` separator so a preview sorts before its final release.
 
 Protect the `vdm-packages` GitHub environment with a version-tag deployment
 rule and required release reviewers. The job reads the organization variables
@@ -193,11 +194,11 @@ commit, and records the download URL and SHA-256 in the run summary. A retry
 accepts the same bytes and fails on a conflicting package. On each release, the publisher
 compares the GitHub asset with the public APT pool and the package indexed by the signed feed. It
 checks the GetBible signing fingerprint published in the README. It installs the
-package on Ubuntu 24.04 amd64 and exercises an APT upgrade when an earlier
-version exists in the same suite.
+package on each matching Ubuntu release and exercises an APT upgrade when an
+earlier version exists in the same suite.
 
 To release through a GitHub integration that supports branch creation, create
-`release/v1.0.0` at the current `main` commit (substitute the desired
+`release/v1.0.2` at the current `main` commit (substitute the desired
 version). GitHub Actions creates the matching tag and dispatches the existing
 release workflow on that tag. The same GitHub assets, VDM feed selection and
 attestation checks apply as for a direct tag push.

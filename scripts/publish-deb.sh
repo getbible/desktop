@@ -11,7 +11,7 @@ if [[ ! "$VDM_PACKAGES_URL" =~ ^https://[^/?#@]+/?$ ]]; then
     printf 'VDM_PACKAGES_URL must be an HTTPS origin.\n' >&2
     exit 1
 fi
-case "$suite" in noble|noble-preview) ;; *) exit 2 ;; esac
+case "$suite" in noble|noble-preview|resolute|resolute-preview) ;; *) exit 2 ;; esac
 
 name="$(dpkg-deb -f "$package" Package)"
 version="$(dpkg-deb -f "$package" Version)"
@@ -19,7 +19,7 @@ architecture="$(dpkg-deb -f "$package" Architecture)"
 [[ "$name" == getbible-life && "$architecture" == amd64 ]]
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.~][0-9A-Za-z.~]+)?$ ]]
 filename="${name}_${version}_${architecture}.deb"
-[[ "${package##*/}" == "$filename" ]]
+[[ "${package##*/}" == "${name}_${version}_${suite%-preview}_${architecture}.deb" ]]
 
 pool="${VDM_PACKAGES_URL%/}/api/packages/getBible/debian/pool/${suite}/main"
 url="$pool/$filename"

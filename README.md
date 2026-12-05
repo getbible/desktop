@@ -65,18 +65,28 @@ docs/                           Integration and distribution guides
 
 Generated metadata is written under `generated/` and should not be edited manually.
 
-## Ubuntu 24.04 (amd64)
+## Ubuntu 24.04 and 26.04 (amd64)
 
 The getBible.Life WebView package is `getbible-life` with desktop ID
 `live.getbible.app`. Subscribe to the APT feed once using the instructions
 on the [GetBible packages page](https://get.vastdevelopmentmethod.com/assets/install.html?owner=getBible).
-Use `noble` for stable tags or `noble-preview` for prerelease tags. Enable
-one suite at a time. To register the stable feed and verify its signing key,
-run the following in Bash on Ubuntu 24.04 amd64.
+Choose one APT suite for your installed Ubuntu version.
+
+| Ubuntu amd64 | Stable suite | Preview suite |
+|---|---|---|
+| 24.04 LTS | `noble` | `noble-preview` |
+| 26.04 LTS | `resolute` | `resolute-preview` |
+
+Run the following in Bash to register the stable feed and verify its signing key.
 
 ```bash
 (
   set -eu
+  . /etc/os-release
+  case "${ID:-}/${VERSION_CODENAME:-}/$(dpkg --print-architecture)" in
+    ubuntu/noble/amd64|ubuntu/resolute/amd64) suite="$VERSION_CODENAME" ;;
+    *) echo "Supported targets are Ubuntu 24.04 and 26.04 on amd64." >&2; exit 1 ;;
+  esac
   key="$(mktemp)"
   trap 'rm -f "$key"' EXIT
   feed='https://get.vastdevelopmentmethod.com/api/packages/getBible/debian'
@@ -88,7 +98,7 @@ run the following in Bash on Ubuntu 24.04 amd64.
   sudo tee /etc/apt/sources.list.d/getbible.sources >/dev/null <<EOF
 Types: deb
 URIs: $feed
-Suites: noble
+Suites: $suite
 Components: main
 Architectures: amd64
 Signed-By: /etc/apt/keyrings/gitea-getbible.asc
@@ -282,7 +292,7 @@ The internal destinations are `webapp://app/about` and `webapp://app/support`.
 Every push to `main` runs **Build all desktop targets** and produces downloadable workflow artifacts for:
 
 - Linux `.tar.gz`;
-- Ubuntu 24.04 amd64 `.deb`;
+- Ubuntu 24.04 and 26.04 amd64 `.deb` packages;
 - Linux `.snap`;
 - Windows `.msix`;
 - macOS `.dmg`.
@@ -301,14 +311,14 @@ git tag -s "v$version" -m "getBible.Life $version"
 git push origin "refs/tags/v$version"
 ```
 
-**Build and publish release** then:
+**Build and publish release** builds and tests both Ubuntu DEBs and attaches
+them to the GitHub Release alongside the Linux archive, Snap, MSIX, DMG, and
+`SHA256SUMS`. The workflow then publishes each DEB to its VDM suite and verifies
+a signed APT install on the matching Ubuntu version.
 
-1. builds the platform packages and tests the Ubuntu DEB;
-2. creates `SHA256SUMS`;
-3. creates the GitHub Release and uploads all packages;
-4. publishes to the Snap Store when enabled, and uploads the verified DEB to VDM Packages on tagged releases.
-
-GitHub publishes the Snap with every release. Configuring `SNAPCRAFT_STORE_CREDENTIALS` also enables Snap Store publication.
+Publishing the Snap to the Snap Store requires a manual release workflow run
+with `publish_snap` enabled, the desired channel selected, and
+`SNAPCRAFT_STORE_CREDENTIALS` configured.
 
 See [automated releases](docs/AUTOMATED_RELEASES.md) and [Snap Store distribution](docs/SNAP_STORE.md).
 

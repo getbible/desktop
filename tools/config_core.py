@@ -24,7 +24,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "app": {
         "name": "getBible.Life", "slug": "getbible-life", "id": "live.getbible.app",
         "persistent": True,
-        "version": "1.0.1", "url": "https://app.getbible.life/",
+        "version": "1.0.2", "url": "https://app.getbible.life/",
         "homepage_url": "https://app.getbible.life/",
         "summary": "Read and study the Bible in a focused desktop application",
         "description": "getBible.Life is a lightweight desktop application for https://app.getbible.life/. It uses the operating system's native web engine, retains normal website cookies and local storage, and displays a reconnect page when the service is unavailable.",
