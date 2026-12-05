@@ -35,7 +35,7 @@ The document root also receives:
   class="webapp-desktop-app getbible-life-desktop-app"
   data-webapp-desktop="true"
   data-webapp-desktop-platform="linux"
-  data-webapp-desktop-version="1.0.0"
+  data-webapp-desktop-version="1.0.2"
   data-webapp-desktop-slug="getbible-life">
 ```
 
@@ -66,7 +66,7 @@ The shell leaves an already-open document in place when the network disconnects.
 On Linux, the native WebKit user agent retains its normal value and appends:
 
 ```text
-GetBibleLifeDesktop/1.0.0
+GetBibleLifeDesktop/1.0.2
 ```
 
 PHP example:

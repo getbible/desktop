@@ -35,4 +35,4 @@ jobs:
             *) channel=stable ;;
           esac
           gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag" \
-            -f version="${tag#v}" -f snap_channel="$channel" -f publish_snap=true
+            -f version="${tag#v}" -f snap_channel="$channel" -f publish_snap=false

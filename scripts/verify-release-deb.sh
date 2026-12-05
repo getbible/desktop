@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run on the Ubuntu 24.04 amd64 publisher. Arguments are the verified registry
+# Run on the matching Ubuntu amd64 runner. Arguments are the verified registry
 # DEB and APT suite. VDM_PACKAGES_URL is the configured registry HTTPS origin.
 set -euo pipefail
 
@@ -8,7 +8,9 @@ suite="$2"
 feed="${VDM_PACKAGES_URL%/}/api/packages/getBible/debian"
 name="$(dpkg-deb -f "$deb" Package)"
 version="$(dpkg-deb -f "$deb" Version)"
-filename="${deb##*/}"
+source /etc/os-release
+[[ "$ID" == ubuntu && "${suite%-preview}" == "$VERSION_CODENAME" ]]
+filename="${name}_${version}_${VERSION_CODENAME}_amd64.deb"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 

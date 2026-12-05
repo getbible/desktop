@@ -15,7 +15,7 @@ snapcraft
 Install the resulting package for testing:
 
 ```bash
-sudo snap install --dangerous ./getbible-life_1.0.0_amd64.snap
+sudo snap install --dangerous ./getbible-life_1.0.2_amd64.snap
 ```
 
 Remove it completely, including application data:
@@ -47,25 +47,20 @@ Add the complete file contents as the GitHub Actions repository secret `SNAPCRAF
 
 Do not commit this credential. Delete the local file after saving the secret.
 
-## Automatic publication
+## Publish a release to the Store from GitHub
 
-The release workflow first creates the GitHub Release and uploads every platform package. It then runs a separate `publish-snap` job.
-
-With valid `SNAPCRAFT_STORE_CREDENTIALS`, the Snap is released to the channel selected from the version:
-
-- alpha/dev → edge;
-- beta → beta;
-- release candidate → candidate;
-- final semantic version → stable.
-
-When Store credentials are absent, GitHub skips the Store job and publishes the Snap as a release asset.
+Every GitHub Release includes the built Snap. To publish it to the Store,
+configure `SNAPCRAFT_STORE_CREDENTIALS`, manually dispatch the release workflow
+on the release tag, select the matching version and desired Store channel, and
+set `publish_snap` to `true`. Tagged releases and release-branch requests
+default to GitHub distribution for the Snap.
 
 ## Manual publication
 
 A built package can also be published locally:
 
 ```bash
-snapcraft upload --release=edge getbible-life_1.0.0_amd64.snap
+snapcraft upload --release=edge getbible-life_1.0.2_amd64.snap
 ```
 
 Promote an already uploaded revision after testing:
