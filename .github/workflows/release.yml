@@ -69,10 +69,12 @@ jobs:
     steps:
       - id: release
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -Eeuo pipefail
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            version='${{ inputs.version }}'
+            version="$INPUT_VERSION"
             tag="v${version#v}"
             channel='${{ inputs.snap_channel }}'
             publish_snap='${{ inputs.publish_snap }}'
@@ -117,14 +119,22 @@ jobs:
       - name: Install build dependencies
         run: |
           bash .github/scripts/configure-ubuntu-mirror.sh
-          sudo apt-get install --yes build-essential cmake libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+          sudo apt-get install --yes build-essential cmake dpkg-dev libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config xvfb xauth dbus-x11
           python -m pip install --requirement tools/requirements.txt
       - name: Build Linux archive
         run: bash scripts/package-linux.sh
+      - name: Build Ubuntu DEB from the same executable
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          cpack --config build-linux/CPackConfig.cmake -G DEB -B dist/linux
+      - name: Test installed DEB and rehearse upgrade
+        run: bash scripts/test-deb.sh dist/linux/*.deb
       - uses: actions/upload-artifact@v4
         with:
           name: linux-release
-          path: dist/linux/*.tar.gz
+          path: |
+            dist/linux/*.tar.gz
+            dist/linux/*.deb
           if-no-files-found: error
 
   snap:
@@ -278,3 +288,60 @@ jobs:
         with:
           snap: ${{ steps.snap.outputs.path }}
           release: ${{ needs.prepare.outputs.channel }}
+
+  publish-vdm-deb:
+    needs: [prepare, github-release]
+    if: ${{ github.repository == 'getbible/desktop' && github.event_name == 'push' && github.ref_type == 'tag' }}
+    runs-on: ubuntu-24.04
+    environment: vdm-packages
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-release
+          path: linux-release
+      - name: Publish and check anonymous download
+        id: deb
+        env:
+          VDM_PACKAGES_URL: ${{ vars.VDM_PACKAGES_URL }}
+          VDM_PACKAGES_USER: ${{ vars.VDM_PACKAGES_USER }}
+          VDM_PACKAGES_TOKEN: ${{ secrets.VDM_PACKAGES_TOKEN }}
+          APT_SUITE: ${{ needs.prepare.outputs.prerelease == 'true' && 'noble-preview' || 'noble' }}
+        run: bash scripts/publish-deb.sh linux-release/*.deb "$APT_SUITE"
+      - name: Attest the verified registry bytes
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: ${{ steps.deb.outputs.path }}
+          create-storage-record: false
+      - name: Verify provenance and record publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEB_PATH: ${{ steps.deb.outputs.path }}
+          DEB_URL: ${{ steps.deb.outputs.url }}
+          DEB_SHA256: ${{ steps.deb.outputs.sha256 }}
+        run: |
+          gh attestation verify "$DEB_PATH" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" \
+            --deny-self-hosted-runners
+          {
+            printf 'Package: %s (Ubuntu 24.04 amd64)\n\n' "${DEB_PATH##*/}"
+            printf 'Tag: %s\n\nCommit: %s\n\nRun: %s/%s/actions/runs/%s\n\n' \
+              "$GITHUB_REF_NAME" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            printf 'Download: %s\n\nSHA-256: `%s`\n' "$DEB_URL" "$DEB_SHA256"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify GitHub release asset and signed APT installation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEB_PATH: ${{ steps.deb.outputs.path }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          APT_SUITE: ${{ needs.prepare.outputs.prerelease == 'true' && 'noble-preview' || 'noble' }}
+          VDM_PACKAGES_URL: ${{ vars.VDM_PACKAGES_URL }}
+        run: bash scripts/verify-release-deb.sh "$DEB_PATH" "$APT_SUITE"

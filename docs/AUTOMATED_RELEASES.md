@@ -171,3 +171,24 @@ A fork can remain code-identical to this repository:
 5. Push a version tag after all checks pass.
 
 The fallback GetBible configuration is used whenever no repository overrides are supplied.
+
+## VDM Packages
+
+The VDM job runs after the GitHub Release succeeds on a pushed version tag.
+It publishes the same tested Ubuntu 24.04 amd64 DEB. Plain versions use
+`noble/main`. Prereleases use `noble-preview/main` and Debian's `~` version
+separator so a preview sorts before its final release.
+
+Protect the `vdm-packages` GitHub environment with a version-tag deployment
+rule and required release reviewers. The job reads the organization variables
+`VDM_PACKAGES_URL` (the HTTPS origin) and `VDM_PACKAGES_USER` (the publisher
+username), and the organization secret `VDM_PACKAGES_TOKEN`. The publisher
+needs package write access to the Gitea `getBible` owner.
+
+The job verifies an anonymous download, checks provenance against the tag and
+commit, and records the download URL and SHA-256 in the run summary. A retry
+accepts the same bytes and fails on a conflicting package. For the first
+publication, record the independently reviewed signing key fingerprint in the
+README and verify the signed APT feed via `apt-cache policy` and `apt install`
+on Ubuntu 24.04 amd64. The CI upgrade uses an earlier-version fixture. Record
+the live feed upgrade once two published versions are available.
