@@ -181,8 +181,8 @@ separator so a preview sorts before its final release.
 
 Protect the `vdm-packages` GitHub environment with a version-tag deployment
 rule and required release reviewers. The job reads the organization variables
-`VDM_PACKAGES_URL` (the HTTPS origin) and `VDM_PACKAGES_USE` (the publisher
-username), and the organization secret `VDM_PACKAGES_TOKE`. The publisher
+`VDM_PACKAGES_URL` (the HTTPS origin) and `VDM_PACKAGES_USER` (the publisher
+username), and the organization secret `VDM_PACKAGES_TOKEN`. The publisher
 needs package write access to the Gitea `getBible` owner.
 
 The job verifies an anonymous download, checks provenance against the tag and

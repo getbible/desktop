@@ -310,8 +310,8 @@ jobs:
         id: deb
         env:
           VDM_PACKAGES_URL: ${{ vars.VDM_PACKAGES_URL }}
-          VDM_PACKAGES_USE: ${{ vars.VDM_PACKAGES_USE }}
-          VDM_PACKAGES_TOKE: ${{ secrets.VDM_PACKAGES_TOKE }}
+          VDM_PACKAGES_USER: ${{ vars.VDM_PACKAGES_USER }}
+          VDM_PACKAGES_TOKEN: ${{ secrets.VDM_PACKAGES_TOKEN }}
           APT_SUITE: ${{ needs.prepare.outputs.prerelease == 'true' && 'noble-preview' || 'noble' }}
         run: bash scripts/publish-deb.sh linux-release/*.deb "$APT_SUITE"
       - name: Attest the verified registry bytes

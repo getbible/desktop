@@ -4,8 +4,8 @@ set -Eeuo pipefail
 package="$1"
 suite="$2"
 : "${VDM_PACKAGES_URL:?Set the VDM registry base URL}"
-: "${VDM_PACKAGES_USE:?Set the VDM publisher username}"
-: "${VDM_PACKAGES_TOKE:?Set the VDM publisher token}"
+: "${VDM_PACKAGES_USER:?Set the VDM publisher username}"
+: "${VDM_PACKAGES_TOKEN:?Set the VDM publisher token}"
 
 if [[ ! "$VDM_PACKAGES_URL" =~ ^https://[^/?#@]+/?$ ]]; then
     printf 'VDM_PACKAGES_URL must be an HTTPS origin.\n' >&2
@@ -30,7 +30,7 @@ case "$status" in
     200) ;;
     404)
         status="$(curl --silent --show-error --max-time 120 --output /dev/null --write-out '%{http_code}' \
-            --user "$VDM_PACKAGES_USE:$VDM_PACKAGES_TOKE" --upload-file "$package" "$pool/upload")"
+            --user "$VDM_PACKAGES_USER:$VDM_PACKAGES_TOKEN" --upload-file "$package" "$pool/upload")"
         case "$status" in
             201|409) ;;
             *) printf 'VDM upload failed (HTTP %s).\n' "$status" >&2; exit 1 ;;
