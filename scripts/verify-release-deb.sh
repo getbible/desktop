@@ -20,7 +20,10 @@ key="$work/getbible.asc"
 curl --fail --show-error --silent --proto '=https' --retry 3 --output "$key" "$feed/repository.key"
 fingerprint="$(gpg --batch --with-colons --show-keys "$key" |
     awk -F: '$1=="pub"{primary=1} $1=="fpr" && primary {print $10; primary=0}')"
-[[ "$fingerprint" =~ ^[[:xdigit:]]{40}$ ]]
+[[ "$fingerprint" == 588F09B0F298AB9F4C95524905DB97D4B93E1C04 ]] || {
+    printf 'Unexpected GetBible APT signing fingerprint: %s\n' "$fingerprint" >&2
+    exit 1
+}
 sudo install -d -m 0755 /etc/apt/keyrings
 sudo install -m 0644 "$key" /etc/apt/keyrings/gitea-getbible.asc
 source_file=/etc/apt/sources.list.d/getbible.sources
@@ -43,7 +46,23 @@ apt-cache "${apt_source[@]}" policy "$name"
 downloaded=("$work"/*.deb)
 (( ${#downloaded[@]} == 1 ))
 cmp "${downloaded[0]}" "$deb"
-sudo apt-get install --yes "$name=$version"
+# If this suite has an older release, test an upgrade from its newest predecessor.
+previous=''
+versions="$(apt-cache "${apt_source[@]}" madison "$name" | awk '{print $3}')"
+for candidate in $versions; do
+    if dpkg --compare-versions "$candidate" lt "$version" &&
+       { [[ -z "$previous" ]] || dpkg --compare-versions "$candidate" gt "$previous"; }; then
+        previous="$candidate"
+    fi
+done
+if [[ -n "$previous" ]]; then
+    sudo apt-get install --yes "$name=$previous"
+    [[ "$(dpkg-query -W -f='${Version}' "$name")" == "$previous" ]]
+    sudo apt-get install --yes --only-upgrade "$name=$version"
+    printf 'Upgraded %s from %s to %s through signed APT.\n' "$name" "$previous" "$version" | tee -a "$GITHUB_STEP_SUMMARY"
+else
+    sudo apt-get install --yes "$name=$version"
+fi
 [[ "$(dpkg-query -W -f='${Status} ${Version}' "$name")" == "install ok installed $version" ]]
 test -x "/usr/bin/$name"
 printf 'Verified signed APT installation of %s %s. Registry primary key: %s\n' "$name" "$version" "$fingerprint" | tee -a "$GITHUB_STEP_SUMMARY"

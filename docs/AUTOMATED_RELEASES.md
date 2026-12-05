@@ -1,8 +1,9 @@
 # Automated builds and releases
 
-The repository has two production workflows:
+The repository uses three workflows for builds and releases.
 
 - `.github/workflows/build.yml` builds every desktop target on each push to `main` and on manual dispatch.
+- `.github/workflows/request-release.yml` creates a release tag on a versioned release-branch request.
 - `.github/workflows/release.yml` builds release packages from `v*` tags or manual dispatch, creates a GitHub Release, and then optionally publishes the Snap.
 
 No feature branch or pull request is required. The checked-in default profile builds getBible.Life. A fork can target another website through repository variables and secrets without editing the C++ source.
@@ -11,12 +12,13 @@ No feature branch or pull request is required. The checked-in default profile bu
 
 Every push to `main` runs validation and produces workflow artifacts for:
 
+- Ubuntu 24.04 amd64 `.deb`;
 - Linux portable `.tar.gz`;
 - Linux `.snap`;
 - Windows `.msix`;
 - macOS `.dmg`.
 
-Signing credentials are optional for ordinary builds. Without them, Windows and macOS packages are generated unsigned for technical testing. The Snap is built but not published.
+Signing credentials are optional for ordinary builds. Without them, Windows and macOS packages are generated unsigned for technical testing. GitHub attaches the built Snap to the release. Snap Store publication requires Store credentials.
 
 ## Stable release flow
 
@@ -25,8 +27,9 @@ Create and push a version tag after the `main` build has passed:
 ```bash
 git checkout main
 git pull --ff-only
-git tag -s v1.0.0 -m 'getBible.Life 1.0.0'
-git push origin v1.0.0
+version="$(jq -er '.app.version' config/app.json)"
+git tag -s "v$version" -m "getBible.Life $version"
+git push origin "refs/tags/v$version"
 ```
 
 The release workflow performs these steps:
@@ -39,7 +42,7 @@ The release workflow performs these steps:
 6. Creates the GitHub Release and uploads every package.
 7. Attempts Snap Store publication only after the GitHub Release exists.
 
-If `SNAPCRAFT_STORE_CREDENTIALS` is missing or invalid, the final Snap publication job fails. The already-created GitHub Release and its downloadable packages remain available, which intentionally separates package availability from Store authentication.
+The Store job runs when publication is requested and `SNAPCRAFT_STORE_CREDENTIALS` is configured. An invalid credential fails the Store upload. The Snap remains available on the GitHub release.
 
 Tag channel mapping:
 
@@ -167,7 +170,7 @@ A fork can remain code-identical to this repository:
 1. Reserve the target Snap name and Store identities.
 2. Set `WEBAPP_CONFIG_JSON` and `WEBAPP_ICON_BASE64` in the fork.
 3. Add optional signing and Store credentials.
-4. Push to `main` and inspect the four build artifacts.
+4. Push to `main` and inspect the platform artifacts.
 5. Push a version tag after all checks pass.
 
 The fallback GetBible configuration is used whenever no repository overrides are supplied.
@@ -187,11 +190,11 @@ needs package write access to the Gitea `getBible` owner.
 
 The job verifies an anonymous download, checks provenance against the tag and
 commit, and records the download URL and SHA-256 in the run summary. A retry
-accepts the same bytes and fails on a conflicting package. For the first
-publication, record the independently reviewed signing key fingerprint in the
-README and verify the signed APT feed via `apt-cache policy` and `apt install`
-on Ubuntu 24.04 amd64. The CI upgrade uses an earlier-version fixture. Record
-the live feed upgrade once two published versions are available.
+accepts the same bytes and fails on a conflicting package. On each release, the publisher
+compares the GitHub asset with the public APT pool and the package indexed by the signed feed. It
+checks the GetBible signing fingerprint published in the README. It installs the
+package on Ubuntu 24.04 amd64 and exercises an APT upgrade when an earlier
+version exists in the same suite.
 
 To release through a GitHub integration that supports branch creation, create
 `release/v1.0.0` at the current `main` commit (substitute the desired

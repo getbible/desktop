@@ -71,13 +71,32 @@ The getBible.Life WebView package is `getbible-life` with desktop ID
 `live.getbible.app`. Subscribe to the APT feed once using the instructions
 on the [GetBible packages page](https://get.vastdevelopmentmethod.com/assets/install.html?owner=getBible).
 Use `noble` for stable tags or `noble-preview` for prerelease tags. Enable
-one suite at a time. The feed is available after its first release is published.
+one suite at a time. To register the stable feed and verify its signing key,
+run the following in Bash on Ubuntu 24.04 amd64.
 
-Use a dedicated `Signed-By` keyring. Before enabling the feed, display the
-downloaded key fingerprint with
-`gpg --show-keys --with-fingerprint /etc/apt/keyrings/gitea-getbible.asc`
-and compare it with the independently reviewed fingerprint from the project.
-The first registry release still needs that fingerprint published here.
+```bash
+(
+  set -eu
+  key="$(mktemp)"
+  trap 'rm -f "$key"' EXIT
+  feed='https://get.vastdevelopmentmethod.com/api/packages/getBible/debian'
+  curl -fsSL "$feed/repository.key" -o "$key"
+  fingerprint="$(gpg --batch --with-colons --show-keys "$key" | awk -F: '$1=="pub"{p=1} $1=="fpr" && p{print $10; p=0}')"
+  test "$fingerprint" = 588F09B0F298AB9F4C95524905DB97D4B93E1C04
+  sudo install -d -m 0755 /etc/apt/keyrings
+  sudo install -m 0644 "$key" /etc/apt/keyrings/gitea-getbible.asc
+  sudo tee /etc/apt/sources.list.d/getbible.sources >/dev/null <<EOF
+Types: deb
+URIs: $feed
+Suites: noble
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/gitea-getbible.asc
+EOF
+)
+```
+
+Install, upgrade, or remove the package with APT.
 
 ```bash
 sudo apt update
@@ -277,8 +296,9 @@ After the main-branch checks pass, push a semantic version tag:
 ```bash
 git checkout main
 git pull --ff-only
-git tag -s v1.0.0 -m 'getBible.Life 1.0.0'
-git push origin v1.0.0
+version="$(jq -er '.app.version' config/app.json)"
+git tag -s "v$version" -m "getBible.Life $version"
+git push origin "refs/tags/v$version"
 ```
 
 **Build and publish release** then:
@@ -286,9 +306,9 @@ git push origin v1.0.0
 1. builds the platform packages and tests the Ubuntu DEB;
 2. creates `SHA256SUMS`;
 3. creates the GitHub Release and uploads all packages;
-4. publishes to the Snap Store when enabled, and uploads the verified DEB to VDM Packages on tag pushes.
+4. publishes to the Snap Store when enabled, and uploads the verified DEB to VDM Packages on tagged releases.
 
-When `SNAPCRAFT_STORE_CREDENTIALS` is absent, the final Store job fails clearly, but the GitHub Release and downloadable packages remain available.
+GitHub publishes the Snap with every release. Configuring `SNAPCRAFT_STORE_CREDENTIALS` also enables Snap Store publication.
 
 See [automated releases](docs/AUTOMATED_RELEASES.md) and [Snap Store distribution](docs/SNAP_STORE.md).
 

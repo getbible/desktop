@@ -58,7 +58,7 @@ With valid `SNAPCRAFT_STORE_CREDENTIALS`, the Snap is released to the channel se
 - release candidate → candidate;
 - final semantic version → stable.
 
-Without credentials, the final Store job fails clearly while the GitHub Release and downloadable packages remain intact.
+When Store credentials are absent, GitHub skips the Store job and publishes the Snap as a release asset.
 
 ## Manual publication
 

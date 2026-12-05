@@ -1,5 +1,5 @@
 name: getbible-life
-version: '1.0.0'
+version: '1.0.1'
 summary: Read and study the Bible in a focused desktop application
 description: |
   getBible.Life packages https://app.getbible.life/ as a focused desktop
