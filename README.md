@@ -31,7 +31,7 @@ cookies between launches according to the website's own login and expiry rules.
 - Top-level navigation restricted to configured HTTPS origins.
 - Right-click, middle-click, auxiliary buttons, and keyboard context menus disabled.
 - JavaScript and user-agent application detection for website-specific layouts.
-- Linux portable archive and Snap packaging.
+- Linux portable archive, Ubuntu DEB, and Snap packaging.
 - Windows MSIX packaging with optional certificate signing.
 - macOS DMG packaging with optional Developer ID signing and notarization.
 - Automatic builds on every push to `main`.
@@ -54,6 +54,34 @@ docs/                           Integration and distribution guides
 ```
 
 Generated metadata is written under `generated/` and should not be edited manually.
+
+## Ubuntu 24.04 (amd64)
+
+The getBible.Life WebView package is `getbible-life` with desktop ID
+`live.getbible.app`. Subscribe to the APT feed once using the instructions
+on the [GetBible packages page](https://get.vastdevelopmentmethod.com/assets/install.html?owner=getBible).
+Use `noble` for stable tags or `noble-preview` for prerelease tags. Enable
+one suite at a time. The feed is available after its first release is published.
+
+Use a dedicated `Signed-By` keyring. Before enabling the feed, display the
+downloaded key fingerprint with
+`gpg --show-keys --with-fingerprint /etc/apt/keyrings/gitea-getbible.asc`
+and compare it with the independently reviewed fingerprint from the project.
+The first registry release still needs that fingerprint published here.
+
+```bash
+sudo apt update
+apt-cache policy getbible-life
+sudo apt install getbible-life
+getbible-life
+
+# Upgrade later from the same feed
+sudo apt update
+sudo apt install --only-upgrade getbible-life
+
+# Remove the application and retain the WebView profile
+sudo apt remove getbible-life
+```
 
 ## Linux quick start
 
@@ -225,6 +253,7 @@ The internal destinations are `webapp://app/about` and `webapp://app/support`.
 Every push to `main` runs **Build all desktop targets** and produces downloadable workflow artifacts for:
 
 - Linux `.tar.gz`;
+- Ubuntu 24.04 amd64 `.deb`;
 - Linux `.snap`;
 - Windows `.msix`;
 - macOS `.dmg`.
@@ -244,10 +273,10 @@ git push origin v1.0.0
 
 **Build and publish release** then:
 
-1. builds all four packages;
+1. builds the platform packages and tests the Ubuntu DEB;
 2. creates `SHA256SUMS`;
 3. creates the GitHub Release and uploads all packages;
-4. attempts Snap Store publication only afterward.
+4. publishes to the Snap Store when enabled, and uploads the verified DEB to VDM Packages on tag pushes.
 
 When `SNAPCRAFT_STORE_CREDENTIALS` is absent, the final Store job fails clearly, but the GitHub Release and downloadable packages remain available.
 
@@ -262,7 +291,7 @@ chmod +x scripts/*.sh
 
 ## Distribution channels
 
-- Linux: GitHub Release archive or Snap Store.
+- Linux: GitHub Release archive, Ubuntu DEB via VDM Packages, or Snap Store.
 - Windows: signed MSIX and Microsoft Store.
 - macOS: signed/notarized DMG or a separately prepared Mac App Store submission.
 
