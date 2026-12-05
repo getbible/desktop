@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Run on the Ubuntu 24.04 amd64 publisher. Arguments are the verified registry
+# DEB and APT suite. VDM_PACKAGES_URL is the configured registry HTTPS origin.
+set -euo pipefail
+
+deb="$(realpath "$1")"
+suite="$2"
+feed="${VDM_PACKAGES_URL%/}/api/packages/getBible/debian"
+name="$(dpkg-deb -f "$deb" Package)"
+version="$(dpkg-deb -f "$deb" Version)"
+filename="${deb##*/}"
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+
+# Compare the asset actually published by GitHub with the anonymous pool file.
+gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$filename" --dir "$work/github"
+cmp "$work/github/$filename" "$deb"
+
+key="$work/getbible.asc"
+curl --fail --show-error --silent --proto '=https' --retry 3 --output "$key" "$feed/repository.key"
+fingerprint="$(gpg --batch --with-colons --show-keys "$key" |
+    awk -F: '$1=="pub"{primary=1} $1=="fpr" && primary {print $10; primary=0}')"
+[[ "$fingerprint" =~ ^[[:xdigit:]]{40}$ ]]
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo install -m 0644 "$key" /etc/apt/keyrings/gitea-getbible.asc
+source_file=/etc/apt/sources.list.d/getbible.sources
+sudo tee "$source_file" >/dev/null <<SOURCE
+Types: deb
+URIs: $feed
+Suites: $suite
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/gitea-getbible.asc
+SOURCE
+
+bash .github/scripts/configure-ubuntu-mirror.sh
+# Limit the verification download to this signed source. Allow Ubuntu sources
+# to provide GTK/WebKit and the remaining dependencies during installation.
+apt_source=(-o "Dir::Etc::sourcelist=$source_file" -o Dir::Etc::sourceparts=-)
+sudo apt-get "${apt_source[@]}" -o APT::Get::List-Cleanup=0 -o APT::Update::Error-Mode=any update
+apt-cache "${apt_source[@]}" policy "$name"
+(cd "$work" && apt-get "${apt_source[@]}" download "$name=$version")
+downloaded=("$work"/*.deb)
+(( ${#downloaded[@]} == 1 ))
+cmp "${downloaded[0]}" "$deb"
+sudo apt-get install --yes "$name=$version"
+[[ "$(dpkg-query -W -f='${Status} ${Version}' "$name")" == "install ok installed $version" ]]
+test -x "/usr/bin/$name"
+printf 'Verified signed APT installation of %s %s. Registry primary key: %s\n' "$name" "$version" "$fingerprint" | tee -a "$GITHUB_STEP_SUMMARY"

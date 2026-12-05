@@ -315,9 +315,10 @@ jobs:
           APT_SUITE: ${{ needs.prepare.outputs.prerelease == 'true' && 'noble-preview' || 'noble' }}
         run: bash scripts/publish-deb.sh linux-release/*.deb "$APT_SUITE"
       - name: Attest the verified registry bytes
-        uses: actions/attest@v3
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: ${{ steps.deb.outputs.path }}
+          create-storage-record: false
       - name: Verify provenance and record publication
         env:
           GH_TOKEN: ${{ github.token }}
@@ -336,3 +337,11 @@ jobs:
               "$GITHUB_REF_NAME" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
             printf 'Download: %s\n\nSHA-256: `%s`\n' "$DEB_URL" "$DEB_SHA256"
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify GitHub release asset and signed APT installation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEB_PATH: ${{ steps.deb.outputs.path }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          APT_SUITE: ${{ needs.prepare.outputs.prerelease == 'true' && 'noble-preview' || 'noble' }}
+          VDM_PACKAGES_URL: ${{ vars.VDM_PACKAGES_URL }}
+        run: bash scripts/verify-release-deb.sh "$DEB_PATH" "$APT_SUITE"
