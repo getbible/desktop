@@ -174,7 +174,7 @@ The fallback GetBible configuration is used whenever no repository overrides are
 
 ## VDM Packages
 
-The VDM job runs after the GitHub Release succeeds on a pushed version tag.
+The VDM job runs after the GitHub Release succeeds on a matching version tag.
 It publishes the same tested Ubuntu 24.04 amd64 DEB. Plain versions use
 `noble/main`. Prereleases use `noble-preview/main` and Debian's `~` version
 separator so a preview sorts before its final release.
@@ -192,3 +192,9 @@ publication, record the independently reviewed signing key fingerprint in the
 README and verify the signed APT feed via `apt-cache policy` and `apt install`
 on Ubuntu 24.04 amd64. The CI upgrade uses an earlier-version fixture. Record
 the live feed upgrade once two published versions are available.
+
+To release through a GitHub integration that supports branch creation, create
+`release/v1.0.0` at the current `main` commit (substitute the desired
+version). GitHub Actions creates the matching tag and dispatches the existing
+release workflow on that tag. The same GitHub assets, VDM feed selection and
+attestation checks apply as for a direct tag push.
