@@ -71,6 +71,7 @@ jobs:
         shell: bash
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          STORE_CONFIGURED: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
         run: |
           set -Eeuo pipefail
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
@@ -99,6 +100,10 @@ jobs:
             exit 1
           }
 
+          if [[ "$publish_snap" == true && "$STORE_CONFIGURED" != true ]]; then
+            publish_snap=false
+            echo 'Snap Store publication skipped. The Snap will be attached to the GitHub release.' >> "$GITHUB_STEP_SUMMARY"
+          fi
           prerelease='false'
           [[ "${version}" == *-* ]] && prerelease='true'
 
