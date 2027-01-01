@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 - Updated CHOC to forward keyboard focus to WebView2 on Windows and handle failed permission queries.
 - Updated the Microsoft WebView2 SDK to 1.0.4443.33 and refreshed cached CHOC checkouts when the Windows build pin changes.
 - Moved macOS navigation decisions to CHOC’s request callback while retaining the final URL check on redirects.
+- Prevented WebKit’s default error page from replacing a Refresh after a failed Reset on Linux.
 - Updated the build and release actions, enabled Pillow 13, and extended syntax validation to every Bash script.
 
 ## Template history

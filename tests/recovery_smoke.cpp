@@ -64,7 +64,7 @@ public:
 
 private:
     enum class Stage { initial, seedUnrelated, returnFromSeed, refreshing,
-                       afterFailedReset, resetting, verifyUnrelated, finished } stage = Stage::initial;
+                       failingReset, afterFailedReset, resetting, verifyUnrelated, finished } stage = Stage::initial;
     choc::ui::WebView& browser;
     webapp::ui::RecoveryToolbar& toolbar;
     choc::ui::DesktopWindow& window;
@@ -118,8 +118,44 @@ private:
         }
     }
 
+    void simulateFailedReset(WebKitWebView* view)
+    {
+        stage = Stage::afterFailedReset;
+        g_idle_add(+[](gpointer) -> gboolean {
+            auto* windows = gtk_window_list_toplevels();
+            for (auto* item = windows; item != nullptr; item = item->next)
+            {
+                if (GTK_IS_DIALOG(item->data) &&
+                    gtk_dialog_get_widget_for_response(GTK_DIALOG(item->data), GTK_RESPONSE_CLOSE) != nullptr)
+                    gtk_dialog_response(GTK_DIALOG(item->data), GTK_RESPONSE_CLOSE);
+            }
+            g_list_free(windows);
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+        auto* error = g_error_new_literal(WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_FAILED,
+                                         "Fixture unload failure");
+        gboolean handled = FALSE;
+        g_signal_emit_by_name(view, "load-failed", WEBKIT_LOAD_COMMITTED,
+                              "about:blank", error, &handled);
+        g_error_free(error);
+        if (!handled)
+            return fail("The failed Reset was left to WebKit’s default error page");
+        if (!gtk_widget_get_sensitive(refreshButton) || !gtk_widget_get_sensitive(resetButton))
+            return fail("Recovery controls stayed disabled after a failed reset");
+        // Refresh only after WebKit has finished dispatching the blank load.
+        g_idle_add(+[](gpointer button) -> gboolean {
+            gtk_button_clicked(GTK_BUTTON(button));
+            return G_SOURCE_REMOVE;
+        }, refreshButton);
+    }
+
     void loaded(WebKitWebView* view)
     {
+        // The fixture connects before Reset installs its completion handler.
+        // Fail at that boundary so the real blank load cannot race Refresh.
+        if (stage == Stage::failingReset && g_strcmp0(webkit_web_view_get_uri(view), "about:blank") == 0)
+            return simulateFailedReset(view);
+
         if (g_strcmp0(webkit_web_view_get_uri(view), unrelatedURL().c_str()) == 0)
         {
             if (stage == Stage::seedUnrelated)
@@ -195,30 +231,8 @@ private:
                     localStorage.getItem('recovery-smoke') === 'saved-login-state' &&
                     document.cookie.includes('recovery-smoke=saved-login-state'))JS", [this] {
                     std::puts("Refresh bypassed HTTP cache and retained login data; cancelling Reset retained the page and login data.");
-                    // Fail the unload before its asynchronous finish event.
-                    // Reset must recover its native controls and keep login data.
+                    stage = Stage::failingReset;
                     clickReset(true);
-                    stage = Stage::afterFailedReset;
-                    g_idle_add(+[](gpointer) -> gboolean {
-                        auto* windows = gtk_window_list_toplevels();
-                        for (auto* item = windows; item != nullptr; item = item->next)
-                        {
-                            if (GTK_IS_DIALOG(item->data) &&
-                                gtk_dialog_get_widget_for_response(GTK_DIALOG(item->data), GTK_RESPONSE_CLOSE) != nullptr)
-                                gtk_dialog_response(GTK_DIALOG(item->data), GTK_RESPONSE_CLOSE);
-                        }
-                        g_list_free(windows);
-                        return G_SOURCE_REMOVE;
-                    }, nullptr);
-                    auto* error = g_error_new_literal(WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_FAILED,
-                                                     "Fixture unload failure");
-                    gboolean handled = FALSE;
-                    g_signal_emit_by_name(browser.getViewHandle(), "load-failed", WEBKIT_LOAD_STARTED,
-                                          "about:blank", error, &handled);
-                    g_error_free(error);
-                    if (!gtk_widget_get_sensitive(refreshButton) || !gtk_widget_get_sensitive(resetButton))
-                        return fail("Recovery controls stayed disabled after a failed reset");
-                    gtk_button_clicked(GTK_BUTTON(refreshButton));
                 });
             });
             return;
