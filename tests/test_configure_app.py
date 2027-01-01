@@ -17,6 +17,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import config_generate  # noqa: E402
 import configure_app  # noqa: E402
 
+DEFAULT_VERSION = json.loads((ROOT / "config/app.json").read_text(encoding="utf-8"))["app"]["version"]
+
 
 class ConfigureAppTests(unittest.TestCase):
     def test_missing_configuration_file_uses_getbible_defaults(self) -> None:
@@ -29,7 +31,7 @@ class ConfigureAppTests(unittest.TestCase):
         self.assertEqual("getbible-life", config["app"]["slug"])
         self.assertEqual("live.getbible.app", config["app"]["id"])
         self.assertTrue(config["app"]["persistent"])
-        self.assertEqual("1.0.2", config["app"]["version"])
+        self.assertEqual(DEFAULT_VERSION, config["app"]["version"])
         self.assertEqual("https://app.getbible.life/", config["app"]["url"])
         self.assertEqual("https://app.getbible.life/", config["app"]["homepage_url"])
         self.assertEqual(["https://app.getbible.life"], config["app"]["allowed_origins"])
@@ -166,7 +168,7 @@ class ConfigureAppTests(unittest.TestCase):
         self.assertEqual("Example Portal", config["app"]["name"])
         self.assertEqual("example-portal", config["app"]["slug"])
         self.assertEqual("com.example.Portal", config["app"]["id"])
-        self.assertEqual("1.0.2", config["app"]["version"])
+        self.assertEqual(DEFAULT_VERSION, config["app"]["version"])
         self.assertEqual("https://portal.example.com/", config["app"]["url"])
         self.assertEqual("https://portal.example.com/", config["app"]["homepage_url"])
         self.assertEqual(
@@ -193,7 +195,7 @@ class ConfigureAppTests(unittest.TestCase):
                 config = configure_app.load_configuration(config_path)
 
         self.assertEqual("Private Portal", config["app"]["name"])
-        self.assertEqual("1.0.2", config["app"]["version"])
+        self.assertEqual(DEFAULT_VERSION, config["app"]["version"])
         self.assertEqual("private-portal", config["snap"]["name"])
 
     def test_platform_environment_overrides(self) -> None:

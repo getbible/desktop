@@ -34,29 +34,28 @@ $ChocRevision = (Get-Content (Join-Path $RootDir '.choc-version') -Raw).Trim()
 $ChocDir = Join-Path $RootDir 'subprojects\choc'
 $ChocHeader = Join-Path $ChocDir 'choc\gui\choc_WebView.h'
 
-if (-not (Test-Path $ChocHeader)) {
-    $HasChocGitlink = $false
+$HasChocGitlink = $false
+if (Test-Path (Join-Path $RootDir '.git')) {
+    $StageEntry = & git -C $RootDir ls-files --stage -- 'subprojects/choc'
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect the CHOC gitlink state.' }
+    $HasChocGitlink = [bool]($StageEntry -match '^160000\s')
+}
 
-    if (Test-Path (Join-Path $RootDir '.git')) {
-        $StageEntry = & git -C $RootDir ls-files --stage -- 'subprojects/choc'
-        if ($LASTEXITCODE -ne 0) {
-            throw 'Unable to inspect the CHOC gitlink state.'
-        }
-        $HasChocGitlink = [bool]($StageEntry -match '^160000\s')
-    }
+if ($HasChocGitlink) {
+    Invoke-Native 'git' @('-C', $RootDir, 'submodule', 'sync', '--', 'subprojects/choc')
+    Invoke-Native 'git' @('-C', $RootDir, 'submodule', 'update', '--init', '--recursive', '--', 'subprojects/choc')
+} elseif (-not (Test-Path (Join-Path $ChocDir '.git')) -and -not (Test-Path $ChocHeader)) {
+    Invoke-Native 'git' @('init', $ChocDir)
+    Invoke-Native 'git' @('-C', $ChocDir, 'remote', 'add', 'origin', 'https://github.com/Tracktion/choc.git')
+}
 
-    if ($HasChocGitlink) {
-        Invoke-Native 'git' @('-C', $RootDir, 'submodule', 'sync', '--', 'subprojects/choc')
-        Invoke-Native 'git' @('-C', $RootDir, 'submodule', 'update', '--init', '--recursive', '--', 'subprojects/choc')
-    }
-
-    if (-not (Test-Path $ChocHeader)) {
-        if (Test-Path $ChocDir) { Remove-Item $ChocDir -Recurse -Force }
-        New-Item -ItemType Directory -Path $ChocDir -Force | Out-Null
-        Invoke-Native 'git' @('-C', $ChocDir, 'init')
-        Invoke-Native 'git' @('-C', $ChocDir, 'remote', 'add', 'origin', 'https://github.com/Tracktion/choc.git')
+# Refresh managed checkouts when the pin changes. Leave manually supplied
+# headers alone and never run a checkout from inside the parent repository.
+if (-not $HasChocGitlink -and (Test-Path (Join-Path $ChocDir '.git'))) {
+    $CurrentRevision = & git -C $ChocDir rev-parse --verify --quiet HEAD
+    if ($LASTEXITCODE -ne 0 -or $CurrentRevision -ne $ChocRevision) {
         Invoke-Native 'git' @('-C', $ChocDir, 'fetch', '--depth', '1', 'origin', $ChocRevision)
-        Invoke-Native 'git' @('-C', $ChocDir, 'checkout', '--detach', 'FETCH_HEAD')
+        Invoke-Native 'git' @('-C', $ChocDir, 'checkout', '--detach', $ChocRevision)
     }
 }
 

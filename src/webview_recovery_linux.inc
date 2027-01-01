@@ -168,9 +168,12 @@ void clearBrowsingData(std::function<void(bool)> completion)
     recoveryFailureHandler = g_signal_connect(
         webview, "load-failed",
         G_CALLBACK(+[](WebKitWebView*, WebKitLoadEvent, const char* uri, GError*, gpointer data) -> gboolean {
-            if (uri != nullptr && std::string_view(uri) == "about:blank")
-                static_cast<Pimpl*>(data)->finishRecovery(false);
-            return FALSE;
+            if (uri == nullptr || std::string_view(uri) != "about:blank")
+                return FALSE;
+            // The toolbar already reports the failed Reset. Suppress WebKit's
+            // error document so it cannot replace a subsequent Refresh.
+            static_cast<Pimpl*>(data)->finishRecovery(false);
+            return TRUE;
         }), this);
     recoveryProcessHandler = g_signal_connect(
         webview, "web-process-terminated",

@@ -102,8 +102,8 @@ if(WIN32)
     # the loader already shipped with the desktop executable.
     include(FetchContent)
     FetchContent_Declare(webview2_sdk
-        URL "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4314.35/microsoft.web.webview2.1.0.4314.35.nupkg"
-        URL_HASH SHA256=90778deb1b77e36292828b4b5833c9255c27533f40e0ddd55891ae718944edc4
+        URL "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4443.33/microsoft.web.webview2.1.0.4443.33.nupkg"
+        URL_HASH SHA256=a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b
         DOWNLOAD_NAME webview2-sdk.zip
     )
     FetchContent_MakeAvailable(webview2_sdk)

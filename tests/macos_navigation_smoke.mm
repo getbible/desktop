@@ -100,8 +100,15 @@ void runTest(NSString* allowedOrigin, NSString* blockedOrigin, NSString* certifi
     [NSApplication sharedApplication];
     [NSApp finishLaunching];
     choc::messageloop::initialise();
-    choc::ui::WebView::Options options;
-    options.webviewIsReady = configureWebView;
+    auto options = createWebViewOptions();
+    // The test loads its own HTTPS fixture after installing the delegate.
+    options.fetchResource = {};
+    using Request = choc::ui::WebView::Options::Request;
+    if (!options.shouldAllowRequest
+        || options.shouldAllowRequest({Request::Type::newWindow, allowedOrigin.UTF8String, true})
+        || options.shouldAllowRequest({Request::Type::navigation, blockedOrigin.UTF8String, true})
+        || !options.shouldAllowRequest({Request::Type::navigation, blockedOrigin.UTF8String, false}))
+        throw std::runtime_error("Unexpected window or frame navigation policy");
     choc::ui::WebView app(options);
     if (!app.loadedOK()) throw std::runtime_error("Unable to create WKWebView");
     WKWebView* view = (WKWebView*)app.getViewHandle();
