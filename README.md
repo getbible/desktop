@@ -35,7 +35,7 @@ cookies between launches according to the website's own login and expiry rules.
 - Linux portable archive, Ubuntu DEB, and Snap packaging.
 - Windows MSIX packaging with optional certificate signing.
 - macOS DMG packaging with optional Developer ID signing and notarization.
-- Automatic builds on every push to `main`.
+- Automatic builds on pull requests and pushes to `main`.
 - Tag-driven GitHub Releases with all packages and SHA-256 checksums.
 - Optional Snap Store publication after the GitHub Release succeeds.
 
@@ -289,7 +289,7 @@ The internal destinations are `webapp://app/about` and `webapp://app/support`.
 
 ## Automatic builds
 
-Every push to `main` runs **Build all desktop targets** and produces downloadable workflow artifacts for:
+Every pull request targeting `main` and every push to `main` runs **Build all desktop targets** and produces downloadable workflow artifacts for:
 
 - Linux `.tar.gz`;
 - Ubuntu 24.04 and 26.04 amd64 `.deb` packages;

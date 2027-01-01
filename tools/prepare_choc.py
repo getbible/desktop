@@ -75,7 +75,7 @@ inline void WebView::clearBrowsingData (std::function<void(bool)> completion)
                            '        deletionChecker->deleted = true;\n        disconnectRecoveryNavigation();',
                            "Windows recovery shutdown")
     delegate_marker = '            class_addMethod (delegateClass, sel_registerName ("webView:stopURLSchemeTask:"), (IMP) (+[](id, SEL, id, id) {}), "v@:@@");'
-    apple = replace_once(apple, delegate_marker, '''            registerNavigationPolicy (delegateClass);
+    apple = replace_once(apple, delegate_marker, '''            registerResponsePolicy (delegateClass);
             class_addMethod (delegateClass, sel_registerName ("webView:didFinishNavigation:"),
                              (IMP) (+[](id self, SEL, id, id)
                              {
@@ -84,12 +84,12 @@ inline void WebView::clearBrowsingData (std::function<void(bool)> completion)
                              }), "v@:@@");
 
 ''' + delegate_marker, "macOS recovery navigation")
-    error_marker = '''        if (objc::call<int> (error, "code") == NSURLErrorCancelled)
+    # CHOC ignores cancellations and blocked navigations before we handle a
+    # genuine failure to unload the current page during Reset.
+    error_marker = '''        if (objc::call<int> (error, "code") == WebKitErrorFrameLoadInterruptedByPolicyChange
+             && objc::getString (objc::call<id> (error, "domain")) == "WebKitErrorDomain")
             return;'''
     apple = replace_once(apple, error_marker, error_marker + '''
-
-        if (wasInterruptedByNavigationPolicy (error))
-            return;
 
         if (browsingDataResetInProgress && recoveryWaitingForBlank)
             finishRecovery (false);''', "macOS recovery failure")
@@ -112,8 +112,8 @@ def prepare(source_root: Path, output_root: Path) -> None:
                           '        if (webviewContext == nullptr)\n            return false;',
                           "Linux context")
     header = replace_once(header,
-                          '        webkit_settings_set_javascript_can_access_clipboard (settings, true);',
-                          '        webkit_settings_set_javascript_can_access_clipboard (settings, true);\n'
+                          '        webkit_settings_set_javascript_can_access_clipboard (settings, options.enableJavascriptClipboardAccess);',
+                          '        webkit_settings_set_javascript_can_access_clipboard (settings, options.enableJavascriptClipboardAccess);\n'
                           '        webkit_settings_set_enable_html5_local_storage (settings, true);',
                           "Linux local storage")
     header = replace_once(header,

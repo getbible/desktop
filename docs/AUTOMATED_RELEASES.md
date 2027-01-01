@@ -2,7 +2,7 @@
 
 The repository uses three workflows for builds and releases.
 
-- `.github/workflows/build.yml` builds every desktop target on each push to `main` and on manual dispatch.
+- `.github/workflows/build.yml` builds every desktop target on pull requests targeting `main`, on pushes to `main`, and on manual dispatch.
 - `.github/workflows/request-release.yml` creates a release tag on a versioned release-branch request.
 - `.github/workflows/release.yml` builds release packages from `v*` tags or manual dispatch, creates a GitHub Release, and then optionally publishes the Snap.
 
@@ -174,13 +174,13 @@ The fallback GetBible configuration is used whenever no repository overrides are
 The VDM job runs after the GitHub Release succeeds on a matching version tag.
 Each amd64 package is built and tested on its target Ubuntu release.
 
-| Ubuntu | GitHub asset for v1.0.2 | Stable APT suite | Preview APT suite |
+| Ubuntu | GitHub asset for v1.0.3 | Stable APT suite | Preview APT suite |
 |---|---|---|---|
-| 24.04 LTS | `getbible-life_1.0.2_noble_amd64.deb` | `noble` | `noble-preview` |
-| 26.04 LTS | `getbible-life_1.0.2_resolute_amd64.deb` | `resolute` | `resolute-preview` |
+| 24.04 LTS | `getbible-life_1.0.3_noble_amd64.deb` | `noble` | `noble-preview` |
+| 26.04 LTS | `getbible-life_1.0.3_resolute_amd64.deb` | `resolute` | `resolute-preview` |
 
 The APT component is `main`. Each suite serves its own package under the
-canonical pool filename, such as `getbible-life_1.0.2_amd64.deb`. Prereleases
+canonical pool filename, such as `getbible-life_1.0.3_amd64.deb`. Prereleases
 use Debian's `~` separator so a preview sorts before its final release.
 
 Protect the `vdm-packages` GitHub environment with a version-tag deployment
@@ -198,7 +198,7 @@ package on each matching Ubuntu release and exercises an APT upgrade when an
 earlier version exists in the same suite.
 
 To release through a GitHub integration that supports branch creation, create
-`release/v1.0.2` at the current `main` commit (substitute the desired
+`release/v1.0.3` at the current `main` commit (substitute the desired
 version). GitHub Actions creates the matching tag and dispatches the existing
 release workflow on that tag. The same GitHub assets, VDM feed selection and
 attestation checks apply as for a direct tag push.

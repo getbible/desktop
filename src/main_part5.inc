@@ -144,15 +144,22 @@ void configureLinuxNavigationPolicy(choc::ui::WebView& webView)
 }
 #endif
 
-int runApplication()
+choc::ui::WebView::Options createWebViewOptions()
 {
-    choc::ui::setWindowsDPIAwareness();
-    choc::messageloop::initialise();
-
     choc::ui::WebView::Options options;
     options.customSchemeURI = std::string(shellURL);
     options.fetchResource = fetchEmbeddedResource;
     options.transparentBackground = false;
+
+#if CHOC_APPLE
+    // WKWebView reports new windows and subframes separately. The response
+    // delegate also checks the final URL after redirects.
+    using Request = choc::ui::WebView::Options::Request;
+    options.shouldAllowRequest = [](const Request& request) {
+        return request.type == Request::Type::navigation
+            && (!request.isMainFrame || webapp::navigation::allowsTopLevelURL(request.uri));
+    };
+#endif
 
     bool debugEnabled = std::getenv("WEBAPP_DEBUG") != nullptr;
 #if defined(WEBAPP_DEBUG_DEFAULT)
@@ -169,7 +176,15 @@ int runApplication()
 #endif
     };
 
-    choc::ui::WebView webView(options);
+    return options;
+}
+
+int runApplication()
+{
+    choc::ui::setWindowsDPIAwareness();
+    choc::messageloop::initialise();
+
+    choc::ui::WebView webView(createWebViewOptions());
     if (!webView.loadedOK())
     {
         std::cerr << name << " could not initialise the system web view." << std::endl;

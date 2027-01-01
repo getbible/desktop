@@ -6,6 +6,10 @@ PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 cd "${ROOT_DIR}"
 
+for script in scripts/*.sh .github/scripts/*.sh; do
+    bash -n "$script"
+done
+
 bash "${ROOT_DIR}/scripts/configure-app.sh" "${WEBAPP_CONFIG_FILE:-${ROOT_DIR}/config/app.json}"
 "${PYTHON_BIN}" -m unittest discover -s "${ROOT_DIR}/tests" -p 'test_*.py' -v
 
@@ -50,5 +54,4 @@ if resolved["app"]["name"] == "getBible.Life":
 print("Generated JSON, XML, platform assets, and default identity are valid.")
 PY
 
-bash -n "${ROOT_DIR}"/scripts/*.sh
 printf 'Validation complete.\n'

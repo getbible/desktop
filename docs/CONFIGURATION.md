@@ -31,7 +31,7 @@ Or use:
     "slug": "getbible-life",
     "id": "live.getbible.app",
     "persistent": true,
-    "version": "1.0.2",
+    "version": "1.0.3",
     "url": "https://app.getbible.life/",
     "homepage_url": "https://app.getbible.life/",
     "allowed_origins": ["https://app.getbible.life"],

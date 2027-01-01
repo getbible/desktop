@@ -15,7 +15,7 @@ snapcraft
 Install the resulting package for testing:
 
 ```bash
-sudo snap install --dangerous ./getbible-life_1.0.2_amd64.snap
+sudo snap install --dangerous ./getbible-life_1.0.3_amd64.snap
 ```
 
 Remove it completely, including application data:
@@ -60,7 +60,7 @@ default to GitHub distribution for the Snap.
 A built package can also be published locally:
 
 ```bash
-snapcraft upload --release=edge getbible-life_1.0.2_amd64.snap
+snapcraft upload --release=edge getbible-life_1.0.3_amd64.snap
 ```
 
 Promote an already uploaded revision after testing:
